@@ -1,0 +1,195 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and aggregate Scientia Lab progress summary.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the signed-in user."
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Display name from Google Sign-In."
+        },
+        "email": {
+          "type": "string",
+          "description": "Email address from Google Sign-In."
+        },
+        "photoUrl": {
+          "type": "string",
+          "description": "Optional avatar URL."
+        },
+        "role": {
+          "type": "string",
+          "enum": ["student", "instructor"],
+          "description": "Account role, initialized as student on creation."
+        },
+        "safetySavvyBadge": {
+          "type": "boolean",
+          "description": "Whether the user earned the Safety Savvy lab PPE badge."
+        },
+        "totalCompletedCount": {
+          "type": "integer",
+          "description": "Count of completed curriculum and clinical labs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when profile was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "displayName",
+        "email",
+        "role",
+        "safetySavvyBadge",
+        "totalCompletedCount",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LabProgressRecord": {
+      "title": "LabProgressRecord",
+      "description": "Cloud-synced experiment completion, quiz score, and safety checklist status for a single lab.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "experimentId": {
+          "type": "string",
+          "description": "Curriculum or clinical lab identifier."
+        },
+        "title": {
+          "type": "string",
+          "description": "Human-readable lab title."
+        },
+        "departmentId": {
+          "type": "string",
+          "description": "Academic department or category ID."
+        },
+        "completed": {
+          "type": "boolean",
+          "description": "Whether the lab was completed."
+        },
+        "score": {
+          "type": "integer",
+          "description": "Lab/quiz percentage score (0 to 100)."
+        },
+        "safetyChecklistCompleted": {
+          "type": "boolean",
+          "description": "Whether the Safety First PPE checklist was verified."
+        },
+        "notes": {
+          "type": "string",
+          "description": "Optional lab bench observations or summary notes."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when record was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "experimentId",
+        "title",
+        "departmentId",
+        "completed",
+        "score",
+        "safetyChecklistCompleted",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ResearchBrief": {
+      "title": "ResearchBrief",
+      "description": "AI-synthesized deep research scientific brief saved to a user's cloud workspace.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID."
+        },
+        "query": {
+          "type": "string",
+          "description": "Research question or topic prompt."
+        },
+        "title": {
+          "type": "string",
+          "description": "Synthesized research brief title."
+        },
+        "executiveSummary": {
+          "type": "string",
+          "description": "Concise synthesis of core scientific principles."
+        },
+        "methodology": {
+          "type": "string",
+          "description": "Experimental design, mechanisms, and analytical methodology."
+        },
+        "keyFindings": {
+          "type": "array",
+          "description": "Bounded list of up to 10 structured findings."
+        },
+        "safetyConsiderations": {
+          "type": "string",
+          "description": "Laboratory hazards, PPE, and medical safety guidance."
+        },
+        "relatedLabIds": {
+          "type": "array",
+          "description": "Bounded list of up to 10 matching Scientia Lab IDs."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when brief was created (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when brief was updated (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "query",
+        "title",
+        "executiveSummary",
+        "methodology",
+        "keyFindings",
+        "safetyConsiderations",
+        "relatedLabIds",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Owner-isolated user profile and aggregate lab summary."
+    },
+    "/users/{userId}/lab_progress/{experimentId}": {
+      "schema": { "$ref": "#/entities/LabProgressRecord" },
+      "description": "Per-user synced laboratory completion records and scores."
+    },
+    "/users/{userId}/research_briefs/{briefId}": {
+      "schema": { "$ref": "#/entities/ResearchBrief" },
+      "description": "Per-user saved AI-generated scientific research briefs."
+    }
+  }
+}

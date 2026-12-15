@@ -1,0 +1,6 @@
+{
+  "name": "Scientia Lab",
+  "description": "Virtual Science Laboratory with interactive chemistry simulations, real-time thermodynamics, reaction kinetics, and 49 curriculum experiments across 6 science departments.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

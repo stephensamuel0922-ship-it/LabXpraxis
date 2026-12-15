@@ -1,0 +1,174 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny all unspecified reads/writes
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStringList(arr, maxCount, maxItemLen) {
+      return arr is list &&
+             arr.size() <= maxCount &&
+             (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120 &&
+             data.email is string && data.email.size() <= 200 &&
+             (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+             data.role in ['student', 'instructor'] &&
+             data.safetySavvyBadge is bool &&
+             data.totalCompletedCount is int && data.totalCompletedCount >= 0 && data.totalCompletedCount <= 500;
+    }
+
+    function isValidLabProgress(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.experimentId is string && isValidId(data.experimentId) &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+             data.departmentId is string && data.departmentId.size() >= 1 && data.departmentId.size() <= 80 &&
+             data.completed is bool &&
+             data.score is int && data.score >= 0 && data.score <= 100 &&
+             data.safetyChecklistCompleted is bool &&
+             (!('notes' in data) || (data.notes is string && data.notes.size() <= 2000));
+    }
+
+    function isValidResearchBrief(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+             data.query is string && data.query.size() >= 1 && data.query.size() <= 500 &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+             data.executiveSummary is string && data.executiveSummary.size() >= 1 && data.executiveSummary.size() <= 4000 &&
+             data.methodology is string && data.methodology.size() <= 4000 &&
+             isValidStringList(data.keyFindings, 10, 500) &&
+             data.safetyConsiderations is string && data.safetyConsiderations.size() <= 2000 &&
+             isValidStringList(data.relatedLabIds, 10, 128);
+    }
+
+    match /users/{userId} {
+      allow get, list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().userId == request.auth.uid &&
+                       incoming().role == 'student' &&
+                       incoming().keys().hasAll([
+                         'userId', 'displayName', 'email', 'role',
+                         'safetySavvyBadge', 'totalCompletedCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'displayName', 'email', 'photoUrl', 'role',
+                         'safetySavvyBadge', 'totalCompletedCount', 'createdAt', 'updatedAt'
+                       ]) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserProfile(incoming()) &&
+                       incoming().userId == existing().userId &&
+                       incoming().role == existing().role &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       incoming().diff(existing()).affectedKeys().hasOnly([
+                         'displayName', 'email', 'photoUrl',
+                         'safetySavvyBadge', 'totalCompletedCount', 'updatedAt'
+                       ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /lab_progress/{experimentId} {
+        allow get: if isOwner(userId) && isValidId(experimentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(experimentId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().experimentId == experimentId &&
+                         incoming().keys().hasAll([
+                           'userId', 'experimentId', 'title', 'departmentId',
+                           'completed', 'score', 'safetyChecklistCompleted', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'experimentId', 'title', 'departmentId',
+                           'completed', 'score', 'safetyChecklistCompleted', 'notes', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidLabProgress(incoming()) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(experimentId) &&
+                         isValidLabProgress(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().experimentId == existing().experimentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'departmentId', 'completed', 'score',
+                           'safetyChecklistCompleted', 'notes', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(experimentId);
+      }
+
+      match /research_briefs/{briefId} {
+        allow get: if isOwner(userId) && isValidId(briefId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(briefId) &&
+                         incoming().userId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'userId', 'query', 'title', 'executiveSummary', 'methodology',
+                           'keyFindings', 'safetyConsiderations', 'relatedLabIds', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'userId', 'query', 'title', 'executiveSummary', 'methodology',
+                           'keyFindings', 'safetyConsiderations', 'relatedLabIds', 'createdAt', 'updatedAt'
+                         ]) &&
+                         isValidResearchBrief(incoming()) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+        allow update: if isOwner(userId) &&
+                         isValidId(userId) &&
+                         isValidId(briefId) &&
+                         isValidResearchBrief(incoming()) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'query', 'title', 'executiveSummary', 'methodology',
+                           'keyFindings', 'safetyConsiderations', 'relatedLabIds', 'updatedAt'
+                         ]);
+
+        allow delete: if isOwner(userId) && isValidId(briefId);
+      }
+    }
+  }
+}
