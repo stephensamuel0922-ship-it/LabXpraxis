@@ -84,6 +84,7 @@ import com.example.data.local.LabProgressStore
 import com.example.data.local.LabZoneUser
 import com.example.data.local.LabZoneUserStore
 import com.example.data.remote.CloudLabRepository
+import com.example.engine.PhysicsSimulationMode
 import com.example.ui.auth.LabZoneSignUpWall
 import com.example.ui.auth.authStateFlow
 import com.example.ui.auth.onGoogleSignInClicked
@@ -102,6 +103,7 @@ import com.example.ui.screens.LablockHubTab
 import com.example.ui.screens.LabsCatalogScreen
 import com.example.ui.screens.LandingScreen
 import com.example.ui.screens.PeriodicTableScreen
+import com.example.ui.screens.PhysicsSimulatorScreen
 import com.example.ui.screens.ReactionKineticsScreen
 import com.example.ui.screens.ResearchAndMatchScreen
 import com.example.ui.components.OfflineStatusPill
@@ -141,7 +143,8 @@ enum class ScientiaScreen {
   ICHC_CHALLENGE,
   LABLOCK_HUB,
   RESEARCH_MATCH,
-  CHEMISTRY_WORKBENCH
+  CHEMISTRY_WORKBENCH,
+  PHYSICS_SIMULATOR
 }
 
 class MainActivity : ComponentActivity() {
@@ -298,6 +301,7 @@ fun ScientiaLabApp(
   var selectedLablockTab by remember { mutableStateOf(LablockHubTab.CLINICAL_SIMS) }
   var selectedResearchTab by remember { mutableIntStateOf(0) }
   var selectedWorkbenchMode by remember { mutableStateOf(WorkbenchMode.MOLECULAR_BONDING) }
+  var selectedPhysicsMode by remember { mutableStateOf(PhysicsSimulationMode.PENDULUM) }
   var showAccountDialog by remember { mutableStateOf(false) }
   var optionalSignInBusy by remember { mutableStateOf(false) }
   var optionalSignInError by remember { mutableStateOf<String?>(null) }
@@ -314,6 +318,7 @@ fun ScientiaLabApp(
         ScientiaScreen.LABLOCK_HUB -> ScientiaScreen.LANDING
         ScientiaScreen.RESEARCH_MATCH -> ScientiaScreen.LANDING
         ScientiaScreen.CHEMISTRY_WORKBENCH -> ScientiaScreen.LANDING
+        ScientiaScreen.PHYSICS_SIMULATOR -> ScientiaScreen.LANDING
         else -> ScientiaScreen.LANDING
       }
     }
@@ -329,7 +334,8 @@ fun ScientiaLabApp(
         currentScreen != ScientiaScreen.ICHC_CHALLENGE &&
         currentScreen != ScientiaScreen.LABLOCK_HUB &&
         currentScreen != ScientiaScreen.RESEARCH_MATCH &&
-        currentScreen != ScientiaScreen.CHEMISTRY_WORKBENCH
+        currentScreen != ScientiaScreen.CHEMISTRY_WORKBENCH &&
+        currentScreen != ScientiaScreen.PHYSICS_SIMULATOR
       ) {
         TopAppBar(
           title = {
@@ -615,6 +621,10 @@ fun ScientiaLabApp(
           onOpenChemistryWorkbench = { tabIdx ->
             selectedWorkbenchMode = if (tabIdx == 1) WorkbenchMode.TITRATION_LAB else WorkbenchMode.MOLECULAR_BONDING
             currentScreen = ScientiaScreen.CHEMISTRY_WORKBENCH
+          },
+          onOpenPhysicsSimulator = { tabIdx ->
+            selectedPhysicsMode = if (tabIdx == 1) PhysicsSimulationMode.SPRING_MASS else PhysicsSimulationMode.PENDULUM
+            currentScreen = ScientiaScreen.PHYSICS_SIMULATOR
           }
         )
 
@@ -772,6 +782,13 @@ fun ScientiaLabApp(
         ScientiaScreen.CHEMISTRY_WORKBENCH -> {
           ChemistryWorkbenchScreen(
             initialMode = selectedWorkbenchMode,
+            onNavigateBack = { currentScreen = ScientiaScreen.LANDING }
+          )
+        }
+
+        ScientiaScreen.PHYSICS_SIMULATOR -> {
+          PhysicsSimulatorScreen(
+            initialMode = selectedPhysicsMode,
             onNavigateBack = { currentScreen = ScientiaScreen.LANDING }
           )
         }

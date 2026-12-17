@@ -88,7 +88,8 @@ fun LandingScreen(
   onOpenIchcChallenge: ((String?) -> Unit)? = null,
   onOpenLablock: ((LablockHubTab) -> Unit)? = null,
   onOpenResearchMatch: ((tabIndex: Int) -> Unit)? = null,
-  onOpenChemistryWorkbench: ((tabIndex: Int) -> Unit)? = null
+  onOpenChemistryWorkbench: ((tabIndex: Int) -> Unit)? = null,
+  onOpenPhysicsSimulator: ((tabIndex: Int) -> Unit)? = null
 ) {
   val context = LocalContext.current
   val completedIds by remember(context) {
@@ -274,6 +275,81 @@ fun LandingScreen(
                       .testTag("hero_open_titration_workbench")
                   ) {
                     Text("Titration Lab", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                  }
+                }
+              }
+            }
+          }
+
+          if (onOpenPhysicsSimulator != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+              colors = CardDefaults.cardColors(containerColor = Color(0xFF10243C)),
+              border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF38BDF8).copy(alpha = 0.75f)),
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("hero_physics_simulator_card")
+            ) {
+              Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(14.dp)
+              ) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.Speed,
+                    contentDescription = null,
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(20.dp)
+                  )
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = "Physics Mechanics Simulator",
+                      color = Color.White,
+                      fontWeight = FontWeight.Bold,
+                      fontSize = 14.sp
+                    )
+                    Text(
+                      text = "Customizable Pendulum & Spring-Mass Oscillator with Gravity, Length & Damping Sliders",
+                      color = Color(0xFFCBD5E1),
+                      fontSize = 11.sp
+                    )
+                  }
+                }
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  Button(
+                    onClick = { onOpenPhysicsSimulator(0) },
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = Color(0xFF0284C7),
+                      contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(48.dp)
+                      .testTag("hero_open_pendulum_simulator")
+                  ) {
+                    Text("Pendulum Lab", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                  }
+                  Button(
+                    onClick = { onOpenPhysicsSimulator(1) },
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = Color(0xFFD97706),
+                      contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(48.dp)
+                      .testTag("hero_open_spring_simulator")
+                  ) {
+                    Text("Spring-Mass Lab", fontWeight = FontWeight.Bold, fontSize = 12.sp)
                   }
                 }
               }

@@ -424,7 +424,61 @@ fun LaboratoryDashboardScreen(
           // Dynamic Interactive Simulation Widget based on selected department
           when (selectedDepartmentId.lowercase()) {
             "physics" -> {
-              SnellOpticsSimWidget()
+              var physicsViewMode by remember { mutableIntStateOf(0) }
+              Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(
+                  modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(Color(0xFFE2E8F0))
+                    .padding(3.dp)
+                ) {
+                  Box(
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(48.dp)
+                      .clip(RoundedCornerShape(8.dp))
+                      .background(if (physicsViewMode == 0) Navy900 else Color.Transparent)
+                      .clickable { physicsViewMode = 0 }
+                      .testTag("physics_workbench_tab_mechanics"),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = "Mechanics Simulator",
+                      style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = if (physicsViewMode == 0) Color.White else Navy900,
+                        fontSize = 12.sp
+                      )
+                    )
+                  }
+                  Box(
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(48.dp)
+                      .clip(RoundedCornerShape(8.dp))
+                      .background(if (physicsViewMode == 1) Navy900 else Color.Transparent)
+                      .clickable { physicsViewMode = 1 }
+                      .testTag("physics_workbench_tab_optics"),
+                    contentAlignment = Alignment.Center
+                  ) {
+                    Text(
+                      text = "Snell Optics",
+                      style = MaterialTheme.typography.labelMedium.copy(
+                        fontWeight = FontWeight.Bold,
+                        color = if (physicsViewMode == 1) Color.White else Navy900,
+                        fontSize = 12.sp
+                      )
+                    )
+                  }
+                }
+
+                if (physicsViewMode == 0) {
+                  PhysicsSimulatorEmbeddedModule()
+                } else {
+                  SnellOpticsSimWidget()
+                }
+              }
             }
             "chemistry" -> {
               var chemViewMode by remember { mutableStateOf(0) }
