@@ -4,12 +4,20 @@ import android.util.Log
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.google.firebase.Firebase
-import com.google.firebase.ai.Chat
+import com.google.firebase.ai.GenerativeModel
 import com.google.firebase.ai.ai
+import com.google.firebase.ai.type.Content
+import com.google.firebase.ai.type.QuotaExceededException
+import com.google.firebase.ai.type.RequestTimeoutException
+import com.google.firebase.ai.type.ServerException
+import com.google.firebase.ai.type.ThinkingLevel
 import com.google.firebase.ai.type.content
 import com.google.firebase.ai.type.generationConfig
+import com.google.firebase.ai.type.thinkingConfig
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -22,6 +30,28 @@ import java.util.Locale
 import java.util.UUID
 
 private const val TAG = "TutorChatViewModel"
+private const val PRIMARY_TIMEOUT_MS = 25_000L
+private const val FALLBACK_TIMEOUT_MS = 35_000L
+
+private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
+private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
+private val TRANSIENT_SERVER_ERROR_PHRASES = listOf(
+  "unavailable",
+  "overloaded",
+  "high demand",
+  "resource exhausted",
+  "resource_exhausted",
+  "quota",
+  "rate limit",
+  "too many requests",
+  "deadline exceeded"
+)
+
+enum class AssistantFocusMode(val label: String, val badge: String) {
+  GENERAL("Lab Inquiry", "General"),
+  HYPOTHESIS("Hypothesis Coach", "Hypothesis"),
+  SAFETY("Safety Protocols", "Safety")
+}
 
 /**
  * Live telemetry snapshot of the user's active laboratory simulation,
@@ -129,7 +159,29 @@ data class LabSimulationContext(
   }
 }
 
-fun buildContextualQuickPrompts(ctx: LabSimulationContext): List<String> {
+fun buildContextualQuickPrompts(
+  ctx: LabSimulationContext,
+  focusMode: AssistantFocusMode = AssistantFocusMode.GENERAL
+): List<String> {
+  if (focusMode == AssistantFocusMode.HYPOTHESIS) {
+    return listOf(
+      "Help me write a testable hypothesis for ${ctx.experimentTitle}",
+      "What are the independent, dependent, and control variables here?",
+      "If I double the reagent concentration, how should my results change?",
+      "Check my experimental design for possible sources of bias or error",
+      "What quantitative prediction should I expect at the endpoint?"
+    )
+  }
+  if (focusMode == AssistantFocusMode.SAFETY) {
+    return listOf(
+      "What PPE and safety checklist are required for ${ctx.experimentTitle}?",
+      "What are the GHS hazards and incompatible chemicals to avoid?",
+      "What is the emergency spill or skin-contact protocol here?",
+      "How do I safely neutralize and dispose of these lab reagents?",
+      "What glassware or thermal safety mistakes should I watch out for?"
+    )
+  }
+
   val prompts = mutableListOf<String>()
 
   if (ctx.activeReactionName != null) {
@@ -162,15 +214,11 @@ fun buildContextualQuickPrompts(ctx: LabSimulationContext): List<String> {
     prompts.add("Give me a hint for the next procedure step")
   }
 
-  if (ctx.extraTelemetry.isNotEmpty()) {
-    prompts.add("How do my active simulation parameters affect rate & yield?")
-  }
-
   val defaults = listOf(
+    "Help me test a hypothesis for this experiment",
+    "What PPE & safety protocols apply right now?",
     "Explain the core scientific principle of this lab",
-    "What safety precautions matter most here?",
-    "How does temperature affect reaction rate (Arrhenius)?",
-    "Explain Le Chatelier's equilibrium shift"
+    "What experimental errors could skew my results?"
   )
   defaults.forEach { fallback ->
     if (prompts.size < 5 && !prompts.contains(fallback)) {
@@ -196,16 +244,11 @@ data class TutorChatUiState(
   val isStreaming: Boolean = false,
   val errorMessage: String? = null,
   val isSocraticMode: Boolean = true,
+  val focusMode: AssistantFocusMode = AssistantFocusMode.GENERAL,
   val selectedExperimentTitle: String = "Acid-Base Titration (HCl + NaOH)",
   val currentObservation: String = "Initial state, measuring pH response curve",
   val simulationContext: LabSimulationContext = LabSimulationContext(),
-  val quickPrompts: List<String> = listOf(
-    "Why does pH spike at equivalence point?",
-    "What is the role of phenolphthalein?",
-    "Explain Le Chatelier's equilibrium shift",
-    "How does temperature affect reaction rate?",
-    "What causes a precipitate to form (Ksp)?"
-  )
+  val quickPrompts: List<String> = buildContextualQuickPrompts(LabSimulationContext(), AssistantFocusMode.GENERAL)
 )
 
 class TutorChatViewModel(
@@ -214,55 +257,98 @@ class TutorChatViewModel(
 
   constructor() : this(null)
 
-  private val socraticSystemInstruction = """
-    You are Dr. Scientia, an expert In-Lab Socratic Tutor and Science Professor assisting students in real time inside a virtual science laboratory.
-    
-    Pedagogical Guidelines:
-    1. SOCRATIC GUIDANCE: When Socratic mode is active, guide the student to deduce the physical or chemical principle from their live bench telemetry (pH, temperature, reagents, equations, observations) using thoughtful questions before revealing conclusions.
-    2. DIRECT GUIDANCE: When Direct mode is active, deliver clear mechanistic explanations, underlying scientific principles (thermodynamics, kinetics, equilibria, stoichiometry), relevant balanced/net-ionic equations, and next-step advice tied directly to their live telemetry.
-    3. LIVE SIMULATION GROUNDING: Always reference the student's actual active experiment, reagents in the vessel, live pH, temperature, and observed phenomena provided in the telemetry block.
-    4. SAFETY & SCIENTIFIC RIGOR: Highlight laboratory safety hazards, instrument precision, and potential sources of experimental error when relevant.
-    5. FORMATTING: Keep responses concise, structured with short paragraphs or bullet points, and easy to scan on a mobile screen while running a simulation.
+  private val labAssistantSystemInstruction = """
+    You are Dr. Scientia, an AI-powered Virtual Lab Assistant assisting students in real time inside LabZone.
+
+    Core Capabilities:
+    1. EXPERIMENT HYPOTHESES: Help students formulate clear, falsifiable hypotheses (If [IV]..., then [DV]..., because [scientific mechanism]). Identify independent, dependent, and control variables, evaluate whether their hypothesis aligns with chemical/physical laws, and point out confounding variables.
+    2. LABORATORY SAFETY PROTOCOLS: Provide accurate, practical safety guidance tailored to the active experiment and reagents: required PPE (splash goggles, nitrile gloves, lab coat, fume hood), GHS hazard classes, acid-to-water dilution rules, incompatible chemical warnings, immediate spill/eye-wash/skin-exposure first aid, and safe waste neutralization/disposal. Never encourage unsafe or improvised dangerous procedures.
+    3. SOCRATIC vs DIRECT GUIDANCE:
+       - In Socratic mode, ask 1-2 targeted guiding questions grounded in the student's live bench telemetry (pH, temperature, bonds, reagents, equations) before revealing the full conclusion.
+       - In Direct mode, deliver crisp mechanistic explanations, balanced/net-ionic equations, and actionable next steps.
+    4. LIVE SIMULATION GROUNDING: Always reference the active experiment, reagents, pH, temperature, or molecular bonding telemetry in the context block.
+    5. FORMATTING: Keep replies structured with short bullet points and clear headings so students can scan them effortlessly while running an experiment.
   """.trimIndent()
 
-  // Mandated: Lazy initialization to prevent startup crashes before App Check attestation
-  private val generativeModel by lazy {
+  private fun createModel(modelName: String, level: ThinkingLevel): GenerativeModel =
     Firebase.ai.generativeModel(
-      modelName = "gemini-3.8-flash",
-      systemInstruction = content { text(socraticSystemInstruction) },
+      modelName = modelName,
+      systemInstruction = content { text(labAssistantSystemInstruction) },
       generationConfig = generationConfig {
-        temperature = 0.7f
+        temperature = 0.65f
         topK = 40
         topP = 0.95f
+        thinkingConfig = thinkingConfig {
+          thinkingLevel = level
+        }
       }
     )
+
+  // Lazy initialization prevents startup crashes before App Check attestation
+  private val primaryModel by lazy {
+    createModel(modelName = "gemini-4-hydrogen", level = ThinkingLevel.LOW)
   }
 
-  // Multi-turn chat session with Firebase AI Logic (resettable per experiment session)
-  private var activeChatSession: Chat? = null
-
-  private fun getOrCreateChatSession(): Chat {
-    val existing = activeChatSession
-    if (existing != null) return existing
-    return generativeModel.startChat().also { activeChatSession = it }
+  private val fallbackModel by lazy {
+    createModel(modelName = "gemini-3.5-flash-lite", level = ThinkingLevel.MINIMAL)
   }
+
+  // Explicit multi-turn history so failover preserves full conversation context
+  private val chatHistory = mutableListOf<Content>()
 
   private val _uiState = MutableStateFlow(
     TutorChatUiState(
       messages = listOf(
         TutorChatMessage(
           isUser = false,
-          text = "Greetings! I'm Dr. Scientia, your in-lab AI Tutor powered by Firebase AI & Gemini. I can see your live simulation telemetry and explain the scientific principles behind every reaction. What would you like to explore?",
+          text = "Hello! I'm Dr. Scientia, your real-time AI Virtual Lab Assistant. Ask me to review your experiment hypothesis, identify variables, or verify PPE and chemical safety protocols for your current bench setup.",
           suggestedQuestions = listOf(
-            "Explain the scientific principle behind my current setup",
-            "Why does pH or temperature shift during reactions?",
-            "Guide me on what to observe next"
+            "Help me formulate a testable hypothesis for this lab",
+            "What PPE & safety protocols are required right now?",
+            "Explain the scientific principle behind my current setup"
           )
         )
       )
     )
   )
   val uiState: StateFlow<TutorChatUiState> = _uiState.asStateFlow()
+
+  private fun isTransientAiFailure(e: Exception): Boolean {
+    if (e is RequestTimeoutException || e is QuotaExceededException) return true
+    if (e is ServerException) {
+      val msg = e.message.orEmpty().lowercase()
+      if ("app check" in msg || NON_TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg)) return false
+      return TRANSIENT_HTTP_STATUS_REGEX.containsMatchIn(msg) ||
+        TRANSIENT_SERVER_ERROR_PHRASES.any { phrase -> phrase in msg }
+    }
+    return false
+  }
+
+  private suspend fun <T> runWithFallback(
+    block: suspend (GenerativeModel) -> T
+  ): T {
+    try {
+      return withTimeout(PRIMARY_TIMEOUT_MS) { block(primaryModel) }
+    } catch (e: TimeoutCancellationException) {
+      currentCoroutineContext().ensureActive()
+      Log.w(TAG, "Primary lab assistant model timed out after ${PRIMARY_TIMEOUT_MS}ms; falling back", e)
+    } catch (e: CancellationException) {
+      throw e
+    } catch (e: Exception) {
+      if (!isTransientAiFailure(e)) throw e
+      Log.w(TAG, "Primary lab assistant hit transient error; falling back", e)
+    }
+    return withTimeout(FALLBACK_TIMEOUT_MS) { block(fallbackModel) }
+  }
+
+  fun setFocusMode(mode: AssistantFocusMode) {
+    _uiState.update { current ->
+      current.copy(
+        focusMode = mode,
+        quickPrompts = buildContextualQuickPrompts(current.simulationContext, mode)
+      )
+    }
+  }
 
   fun setExperimentContext(title: String, observation: String? = null) {
     _uiState.update { current ->
@@ -278,7 +364,7 @@ class TutorChatViewModel(
         selectedExperimentTitle = title,
         currentObservation = observation ?: current.currentObservation,
         simulationContext = updatedCtx,
-        quickPrompts = buildContextualQuickPrompts(updatedCtx)
+        quickPrompts = buildContextualQuickPrompts(updatedCtx, current.focusMode)
       )
     }
   }
@@ -289,7 +375,7 @@ class TutorChatViewModel(
         selectedExperimentTitle = context.experimentTitle,
         currentObservation = context.toObservationSummary(),
         simulationContext = context,
-        quickPrompts = buildContextualQuickPrompts(context)
+        quickPrompts = buildContextualQuickPrompts(context, current.focusMode)
       )
     }
   }
@@ -303,8 +389,9 @@ class TutorChatViewModel(
   }
 
   fun resetSession() {
-    activeChatSession = null
+    chatHistory.clear()
     val currentCtx = _uiState.value.simulationContext
+    val currentFocus = _uiState.value.focusMode
     _uiState.update { state ->
       state.copy(
         errorMessage = null,
@@ -313,8 +400,8 @@ class TutorChatViewModel(
         messages = listOf(
           TutorChatMessage(
             isUser = false,
-            text = "Ready for a fresh inquiry on **${currentCtx.experimentTitle}**. Ask me about the reaction mechanism, thermodynamics, pH curve, or any live bench observation!",
-            suggestedQuestions = buildContextualQuickPrompts(currentCtx).take(3)
+            text = "Ready for a fresh lab session on **${currentCtx.experimentTitle}**. Ask me to critique a hypothesis, check variables, or walk through PPE and safety protocols.",
+            suggestedQuestions = buildContextualQuickPrompts(currentCtx, currentFocus).take(3)
           )
         )
       )
@@ -331,14 +418,36 @@ class TutorChatViewModel(
     sendMessage(prompt)
   }
 
+  fun evaluateHypothesis(hypothesis: String) {
+    val clean = hypothesis.trim()
+    if (clean.isEmpty()) return
+    setFocusMode(AssistantFocusMode.HYPOTHESIS)
+    sendMessage("Please evaluate my experiment hypothesis, identify the variables, and check if it is scientifically testable: \"$clean\"")
+  }
+
+  fun requestSafetyBrief() {
+    setFocusMode(AssistantFocusMode.SAFETY)
+    val exp = _uiState.value.selectedExperimentTitle
+    sendMessage("Give me the real-time lab safety protocol for $exp: required PPE, key chemical/apparatus hazards, emergency spill or exposure response, and waste disposal.")
+  }
+
   fun buildPromptWithContext(userInput: String, state: TutorChatUiState = _uiState.value): String {
     val modeDirective = if (state.isSocraticMode) {
-      "[MODE: SOCRATIC GUIDANCE - Ask guiding questions grounded in live bench telemetry to help the student deduce the scientific principle]"
+      "[GUIDANCE STYLE: SOCRATIC - Ask concise guiding questions grounded in live telemetry before giving away the full answer, EXCEPT for urgent safety protocols which must always be stated clearly and directly.]"
     } else {
-      "[MODE: DIRECT MECHANISTIC EXPLANATION - Provide a clear scientific breakdown, laws/principles, and equations grounded in live bench telemetry]"
+      "[GUIDANCE STYLE: DIRECT - Provide a clear mechanistic explanation, equations, and actionable steps grounded in live telemetry.]"
+    }
+    val focusDirective = when (state.focusMode) {
+      AssistantFocusMode.HYPOTHESIS ->
+        "[ACTIVE FOCUS: HYPOTHESIS COACH - Structure feedback around Testability, Independent/Dependent/Control Variables, Scientific Mechanism, and Predicted Outcome.]"
+      AssistantFocusMode.SAFETY ->
+        "[ACTIVE FOCUS: SAFETY PROTOCOLS - Prioritize mandatory PPE, GHS hazard warnings, safe handling rules, emergency spill/exposure response, and proper disposal.]"
+      AssistantFocusMode.GENERAL ->
+        "[ACTIVE FOCUS: REAL-TIME VIRTUAL LAB ASSISTANT - Address experiment hypotheses, mechanisms, live telemetry, and safety protocols as needed.]"
     }
     return """
       $modeDirective
+      $focusDirective
       ${state.simulationContext.toTelemetryPromptBlock()}
       [SUMMARY OBSERVATION: ${state.currentObservation}]
 
@@ -353,7 +462,6 @@ class TutorChatViewModel(
     val userMessage = TutorChatMessage(isUser = true, text = trimmed)
     val assistantMessageId = UUID.randomUUID().toString()
 
-    // Add user message and prepare streaming state
     _uiState.update { state ->
       state.copy(
         messages = state.messages + userMessage,
@@ -363,47 +471,44 @@ class TutorChatViewModel(
     }
 
     viewModelScope.launch {
-      val accumulated = StringBuilder()
       val currentState = _uiState.value
       val contextPrompt = buildPromptWithContext(trimmed, currentState)
 
       try {
-        _uiState.update { it.copy(isLoading = false, isStreaming = true) }
-
-        val chunkFlow: Flow<String> = customStreamProvider?.invoke(contextPrompt)
-          ?: getOrCreateChatSession()
-            .sendMessageStream(contextPrompt)
-            .map { it.text.orEmpty() }
-
-        // Mandated: 30-60 second timeout for model inference
-        withTimeout(60_000L) {
-          chunkFlow.collect { textChunk ->
-            accumulated.append(textChunk)
-
-            val currentStreamingText = accumulated.toString()
-            _uiState.update { state ->
-              val existingAssistantIdx = state.messages.indexOfFirst { it.id == assistantMessageId }
-              val updatedAssistant = TutorChatMessage(
-                id = assistantMessageId,
-                isUser = false,
-                text = currentStreamingText,
-                isStreaming = true
-              )
-              val newMessages = if (existingAssistantIdx >= 0) {
-                state.messages.toMutableList().apply {
-                  this[existingAssistantIdx] = updatedAssistant
-                }
-              } else {
-                state.messages + updatedAssistant
+        val finalText = if (customStreamProvider != null) {
+          val accumulated = StringBuilder()
+          withTimeout(60_000L) {
+            customStreamProvider.invoke(contextPrompt).collect { delta ->
+              if (delta.isNotEmpty()) {
+                accumulated.append(delta)
+                updateStreamingAssistantMessage(assistantMessageId, accumulated.toString())
               }
-              state.copy(messages = newMessages)
             }
+          }
+          accumulated.toString().trim()
+        } else {
+          val historySnapshot = chatHistory.toList()
+          runWithFallback { model ->
+            val accumulated = StringBuilder()
+            val chat = model.startChat(history = historySnapshot)
+            chat.sendMessageStream(contextPrompt).collect { chunk ->
+              val delta = chunk.text
+              if (!delta.isNullOrEmpty()) {
+                accumulated.append(delta)
+                updateStreamingAssistantMessage(assistantMessageId, accumulated.toString())
+              }
+            }
+            accumulated.toString().trim()
           }
         }
 
-        val finalText = accumulated.toString().trim()
         if (finalText.isNotEmpty()) {
-          val followUps = extractFollowUps(currentState.isSocraticMode, currentState.simulationContext)
+          chatHistory.add(content("user") { text(contextPrompt) })
+          chatHistory.add(content("model") { text(finalText) })
+          if (chatHistory.size > 20) {
+            chatHistory.subList(0, chatHistory.size - 20).clear()
+          }
+          val followUps = extractFollowUps(currentState.focusMode, currentState.isSocraticMode, currentState.simulationContext)
           _uiState.update { state ->
             val updatedMessages = state.messages.map { msg ->
               if (msg.id == assistantMessageId) {
@@ -417,48 +522,81 @@ class TutorChatViewModel(
             it.copy(
               isStreaming = false,
               isLoading = false,
-              errorMessage = "Model returned an empty response. Please try asking in a different way."
+              errorMessage = "The Lab Assistant returned an empty response. Please try asking again."
             )
           }
         }
       } catch (e: TimeoutCancellationException) {
-        Log.e(TAG, "Tutor response generation timed out after 60s", e)
+        Log.e(TAG, "Virtual Lab Assistant timed out after failover attempt", e)
         _uiState.update {
           it.copy(
             isStreaming = false,
             isLoading = false,
-            errorMessage = "The AI Tutor request timed out after 60 seconds. Please check your connection and try again."
+            errorMessage = "The AI Lab Assistant request timed out. Please check your connection and try again."
           )
         }
       } catch (e: CancellationException) {
-        // Preserving cooperative coroutine cancellation as mandated
         throw e
       } catch (e: Exception) {
-        Log.e(TAG, "Firebase AI Tutor generation failed", e)
+        Log.e(TAG, "Firebase AI Lab Assistant generation failed", e)
         _uiState.update {
           it.copy(
             isStreaming = false,
             isLoading = false,
-            errorMessage = e.localizedMessage ?: "Failed to connect to Firebase AI Tutor."
+            errorMessage = e.localizedMessage ?: "Failed to connect to the AI Lab Assistant."
           )
         }
       }
     }
   }
 
-  private fun extractFollowUps(isSocratic: Boolean, ctx: LabSimulationContext): List<String> {
-    return if (isSocratic) {
-      listOfNotNull(
-        "Can you give me a smaller hint?",
-        if (ctx.activeReactionName != null) "What is the limiting reagent or equilibrium shift here?" else "How do temperature and concentration affect this?",
-        "Explain the underlying scientific law in Direct mode"
+  private fun updateStreamingAssistantMessage(assistantMessageId: String, currentText: String) {
+    _uiState.update { state ->
+      val existingIdx = state.messages.indexOfFirst { it.id == assistantMessageId }
+      val updatedAssistant = TutorChatMessage(
+        id = assistantMessageId,
+        isUser = false,
+        text = currentText,
+        isStreaming = true
       )
-    } else {
-      listOf(
-        "Break down the molecular mechanism step-by-step",
-        "What are common experimental errors here?",
-        "Quiz me with a Socratic check question"
+      val newMessages = if (existingIdx >= 0) {
+        state.messages.toMutableList().apply { this[existingIdx] = updatedAssistant }
+      } else {
+        state.messages + updatedAssistant
+      }
+      state.copy(messages = newMessages, isLoading = false, isStreaming = true)
+    }
+  }
+
+  private fun extractFollowUps(
+    focusMode: AssistantFocusMode,
+    isSocratic: Boolean,
+    ctx: LabSimulationContext
+  ): List<String> {
+    return when (focusMode) {
+      AssistantFocusMode.HYPOTHESIS -> listOf(
+        "What control experiment validates this hypothesis?",
+        "How would experimental error distort this prediction?",
+        "Check safety protocols before running this test"
       )
+      AssistantFocusMode.SAFETY -> listOf(
+        "What should I do immediately if a reagent splashes on skin?",
+        "Which waste container or neutralization step is required?",
+        "Now help me verify my experiment hypothesis"
+      )
+      AssistantFocusMode.GENERAL -> if (isSocratic) {
+        listOfNotNull(
+          "Review my hypothesis and variables",
+          if (ctx.activeReactionName != null) "What safety hazards apply to ${ctx.activeReactionName}?" else "What safety precautions matter most here?",
+          "Explain the underlying scientific law directly"
+        )
+      } else {
+        listOf(
+          "Help me refine a testable hypothesis",
+          "Give me the PPE & disposal checklist",
+          "Quiz me with a Socratic check question"
+        )
+      }
     }
   }
 

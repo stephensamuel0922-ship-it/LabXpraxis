@@ -5,15 +5,13 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="labzone_prefs.xml" />
+        <exclude domain="sharedpref" path="scientia_lab_progress.xml" />
+        <exclude domain="database" path="scientia_lab.db" />
     </cloud-backup>
-    <!--
     <device-transfer>
-        <include .../>
-        <exclude .../>
+        <exclude domain="sharedpref" path="labzone_prefs.xml" />
+        <exclude domain="sharedpref" path="scientia_lab_progress.xml" />
+        <exclude domain="database" path="scientia_lab.db" />
     </device-transfer>
-    -->
 </data-extraction-rules>

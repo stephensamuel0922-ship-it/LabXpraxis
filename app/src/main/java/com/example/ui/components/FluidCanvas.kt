@@ -18,7 +18,6 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
-import androidx.compose.ui.graphics.drawscope.Fill
 import androidx.compose.ui.graphics.drawscope.Stroke
 import com.example.data.model.VesselState
 import com.example.data.model.VesselType
@@ -148,13 +147,13 @@ private fun DrawScope.drawBunsenFlame(
   // Outer flame cone
   val outerFlame = Path().apply {
     moveTo(centerX - flameWidth * 0.5f, baseY)
-    quadraticBezierTo(
+    quadraticTo(
       centerX - flameWidth * 0.7f,
       baseY - flameHeight * 0.6f,
       centerX,
       baseY - flameHeight
     )
-    quadraticBezierTo(
+    quadraticTo(
       centerX + flameWidth * 0.7f,
       baseY - flameHeight * 0.6f,
       centerX + flameWidth * 0.5f,
@@ -172,8 +171,8 @@ private fun DrawScope.drawBunsenFlame(
       val innerH = flameHeight * 0.45f
       val innerW = flameWidth * 0.35f
       moveTo(centerX - innerW * 0.5f, baseY)
-      quadraticBezierTo(centerX - innerW * 0.6f, baseY - innerH * 0.5f, centerX, baseY - innerH)
-      quadraticBezierTo(centerX + innerW * 0.6f, baseY - innerH * 0.5f, centerX + innerW * 0.5f, baseY)
+      quadraticTo(centerX - innerW * 0.6f, baseY - innerH * 0.5f, centerX, baseY - innerH)
+      quadraticTo(centerX + innerW * 0.6f, baseY - innerH * 0.5f, centerX + innerW * 0.5f, baseY)
       close()
     }
     drawPath(innerFlame, Brush.verticalGradient(listOf(Color(0xFFE0F2FE), Color(0xFF00D1B2)), startY = baseY - flameHeight * 0.45f, endY = baseY))
@@ -264,11 +263,11 @@ private fun DrawScope.drawConicalFlask(
       val waveOffset = if (vessel.magneticStirrerActive) {
         // Stirrer creates center vortex dip
         val vortexDepth = 18f * (vessel.stirrerRpm / 1000f).coerceIn(0.2f, 1.5f)
-        quadraticBezierTo(centerX, fluidTopY + vortexDepth, centerX + fluidTopWidth * 0.48f, fluidTopY)
+        quadraticTo(centerX, fluidTopY + vortexDepth, centerX + fluidTopWidth * 0.48f, fluidTopY)
       } else {
         // Subtle capillary meniscus
         val waveAmplitude = 2.5f
-        quadraticBezierTo(
+        quadraticTo(
           centerX,
           fluidTopY - (Math.sin(wavePhase.toDouble()).toFloat() * waveAmplitude),
           centerX + fluidTopWidth * 0.48f,
@@ -318,9 +317,9 @@ private fun DrawScope.drawConicalFlask(
     moveTo(centerX - neckWidth * 0.5f, topY)
     lineTo(centerX - neckWidth * 0.5f, neckBottomY)
     lineTo(centerX - baseWidth * 0.5f, baseY - 6f)
-    quadraticBezierTo(centerX - baseWidth * 0.5f, baseY, centerX - baseWidth * 0.4f, baseY)
+    quadraticTo(centerX - baseWidth * 0.5f, baseY, centerX - baseWidth * 0.4f, baseY)
     lineTo(centerX + baseWidth * 0.4f, baseY)
-    quadraticBezierTo(centerX + baseWidth * 0.5f, baseY, centerX + baseWidth * 0.5f, baseY - 6f)
+    quadraticTo(centerX + baseWidth * 0.5f, baseY, centerX + baseWidth * 0.5f, baseY - 6f)
     lineTo(centerX + neckWidth * 0.5f, neckBottomY)
     lineTo(centerX + neckWidth * 0.5f, topY)
     close()
@@ -382,7 +381,7 @@ private fun DrawScope.drawBeaker(
     val fluidPath = Path().apply {
       moveTo(centerX - beakerWidth * 0.48f, baseY - 4f)
       lineTo(centerX - beakerWidth * 0.48f, fluidTopY)
-      quadraticBezierTo(
+      quadraticTo(
         centerX,
         fluidTopY - (Math.sin(wavePhase.toDouble()).toFloat() * 2f),
         centerX + beakerWidth * 0.48f,
@@ -427,9 +426,9 @@ private fun DrawScope.drawBeaker(
     moveTo(centerX - beakerWidth * 0.5f - 8f, topY) // Spout lip
     lineTo(centerX - beakerWidth * 0.5f, topY + 6f)
     lineTo(centerX - beakerWidth * 0.5f, baseY - 6f)
-    quadraticBezierTo(centerX - beakerWidth * 0.5f, baseY, centerX - beakerWidth * 0.45f, baseY)
+    quadraticTo(centerX - beakerWidth * 0.5f, baseY, centerX - beakerWidth * 0.45f, baseY)
     lineTo(centerX + beakerWidth * 0.45f, baseY)
-    quadraticBezierTo(centerX + beakerWidth * 0.5f, baseY, centerX + beakerWidth * 0.5f, baseY - 6f)
+    quadraticTo(centerX + beakerWidth * 0.5f, baseY, centerX + beakerWidth * 0.5f, baseY - 6f)
     lineTo(centerX + beakerWidth * 0.5f, topY)
     close()
   }
@@ -485,9 +484,9 @@ private fun DrawScope.drawTestTube(
     val fluidPath = Path().apply {
       moveTo(centerX - tubeWidth * 0.46f, baseY - tubeWidth * 0.5f)
       lineTo(centerX - tubeWidth * 0.46f, fluidTopY)
-      quadraticBezierTo(centerX, fluidTopY - 2f, centerX + tubeWidth * 0.46f, fluidTopY)
+      quadraticTo(centerX, fluidTopY - 2f, centerX + tubeWidth * 0.46f, fluidTopY)
       lineTo(centerX + tubeWidth * 0.46f, baseY - tubeWidth * 0.5f)
-      quadraticBezierTo(centerX, baseY, centerX - tubeWidth * 0.46f, baseY - tubeWidth * 0.5f)
+      quadraticTo(centerX, baseY, centerX - tubeWidth * 0.46f, baseY - tubeWidth * 0.5f)
       close()
     }
 
@@ -513,7 +512,7 @@ private fun DrawScope.drawTestTube(
   val tubePath = Path().apply {
     moveTo(centerX - tubeWidth * 0.5f, topY)
     lineTo(centerX - tubeWidth * 0.5f, baseY - tubeWidth * 0.5f)
-    quadraticBezierTo(centerX, baseY, centerX + tubeWidth * 0.5f, baseY - tubeWidth * 0.5f)
+    quadraticTo(centerX, baseY, centerX + tubeWidth * 0.5f, baseY - tubeWidth * 0.5f)
     lineTo(centerX + tubeWidth * 0.5f, topY)
   }
 

@@ -329,8 +329,8 @@ fun FreeLabScreen(
                 .background(Color.White, RoundedCornerShape(8.dp))
                 .border(1.dp, BorderLight, RoundedCornerShape(8.dp))
                 .clickable {
-                  addChemical(ChemicalsData.getById("fecl3")!!, 10.0)
-                  addChemical(ChemicalsData.getById("kscn")!!, 10.0)
+                  ChemicalsData.getById("fecl3")?.let { addChemical(it, 10.0) }
+                  ChemicalsData.getById("kscn")?.let { addChemical(it, 10.0) }
                 }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
@@ -343,8 +343,8 @@ fun FreeLabScreen(
                 .background(Color.White, RoundedCornerShape(8.dp))
                 .border(1.dp, BorderLight, RoundedCornerShape(8.dp))
                 .clickable {
-                  addChemical(ChemicalsData.getById("pbno3_2")!!, 10.0)
-                  addChemical(ChemicalsData.getById("ki")!!, 10.0)
+                  ChemicalsData.getById("pbno3_2")?.let { addChemical(it, 10.0) }
+                  ChemicalsData.getById("ki")?.let { addChemical(it, 10.0) }
                 }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {
@@ -357,8 +357,8 @@ fun FreeLabScreen(
                 .background(Color.White, RoundedCornerShape(8.dp))
                 .border(1.dp, BorderLight, RoundedCornerShape(8.dp))
                 .clickable {
-                  addChemical(ChemicalsData.getById("caco3")!!, 5.0)
-                  addChemical(ChemicalsData.getById("hcl")!!, 20.0)
+                  ChemicalsData.getById("caco3")?.let { addChemical(it, 5.0) }
+                  ChemicalsData.getById("hcl")?.let { addChemical(it, 20.0) }
                 }
                 .padding(horizontal = 10.dp, vertical = 6.dp)
             ) {

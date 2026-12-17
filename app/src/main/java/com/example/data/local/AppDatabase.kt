@@ -23,6 +23,7 @@ import com.example.data.local.entity.SavedExperiment
 import com.example.data.local.entity.SimulationNote
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 
 @Database(
@@ -53,12 +54,14 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     const val DATABASE_NAME = "scientia_lab.db"
 
+    private val databaseScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
     @Volatile
     private var INSTANCE: AppDatabase? = null
 
     fun getDatabase(
       context: Context,
-      scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+      scope: CoroutineScope = databaseScope
     ): AppDatabase {
       return INSTANCE ?: synchronized(this) {
         val instance = Room.databaseBuilder(
@@ -76,7 +79,7 @@ abstract class AppDatabase : RoomDatabase() {
 
     fun getInstance(
       context: Context,
-      scope: CoroutineScope = CoroutineScope(Dispatchers.IO)
+      scope: CoroutineScope = databaseScope
     ): AppDatabase = getDatabase(context, scope)
   }
 

@@ -27,10 +27,23 @@ service cloud.firestore {
       return resource.data;
     }
 
+    function isValidListElement(arr, idx, maxItemLen) {
+      return arr.size() <= idx || (arr[idx] is string && arr[idx].size() <= maxItemLen);
+    }
+
     function isValidStringList(arr, maxCount, maxItemLen) {
       return arr is list &&
              arr.size() <= maxCount &&
-             (arr.size() == 0 || (arr[0] is string && arr[0].size() <= maxItemLen));
+             isValidListElement(arr, 0, maxItemLen) &&
+             isValidListElement(arr, 1, maxItemLen) &&
+             isValidListElement(arr, 2, maxItemLen) &&
+             isValidListElement(arr, 3, maxItemLen) &&
+             isValidListElement(arr, 4, maxItemLen) &&
+             isValidListElement(arr, 5, maxItemLen) &&
+             isValidListElement(arr, 6, maxItemLen) &&
+             isValidListElement(arr, 7, maxItemLen) &&
+             isValidListElement(arr, 8, maxItemLen) &&
+             isValidListElement(arr, 9, maxItemLen);
     }
 
     function isValidUserProfile(data) {

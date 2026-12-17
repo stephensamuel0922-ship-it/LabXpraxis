@@ -27,6 +27,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.BubbleChart
@@ -37,7 +38,6 @@ import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material.icons.filled.Tune
@@ -98,7 +98,7 @@ import kotlin.random.Random
  */
 enum class VisualizerMode(val title: String, val shortTitle: String, val icon: ImageVector) {
   CHAMBER("Reaction Chamber", "Chamber", Icons.Default.Science),
-  ENERGY_PROFILE("Energy Coordinate", "Ea Profile", Icons.Default.ShowChart),
+  ENERGY_PROFILE("Energy Coordinate", "Ea Profile", Icons.AutoMirrored.Filled.ShowChart),
   MAXWELL_BOLTZMANN("Maxwell-Boltzmann", "Distribution", Icons.Default.Timeline),
   KINETICS_PLOT("Kinetics Curves", "Kinetics", Icons.Default.Grain)
 }

@@ -87,7 +87,8 @@ fun LandingScreen(
   onOpenEnhancedPractical: ((String) -> Unit)? = null,
   onOpenIchcChallenge: ((String?) -> Unit)? = null,
   onOpenLablock: ((LablockHubTab) -> Unit)? = null,
-  onOpenResearchMatch: ((tabIndex: Int) -> Unit)? = null
+  onOpenResearchMatch: ((tabIndex: Int) -> Unit)? = null,
+  onOpenChemistryWorkbench: ((tabIndex: Int) -> Unit)? = null
 ) {
   val context = LocalContext.current
   val completedIds by remember(context) {
@@ -201,6 +202,81 @@ fun LandingScreen(
               Text("49 Labs")
               Spacer(modifier = Modifier.width(4.dp))
               Icon(imageVector = Icons.AutoMirrored.Filled.ArrowForward, contentDescription = null, modifier = Modifier.size(16.dp))
+            }
+          }
+
+          if (onOpenChemistryWorkbench != null) {
+            Spacer(modifier = Modifier.height(12.dp))
+            Card(
+              colors = CardDefaults.cardColors(containerColor = Color(0xFF0E2A3F)),
+              border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF10B981).copy(alpha = 0.75f)),
+              shape = RoundedCornerShape(14.dp),
+              modifier = Modifier
+                .fillMaxWidth()
+                .testTag("hero_chemistry_workbench_card")
+            ) {
+              Column(
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.padding(14.dp)
+              ) {
+                Row(
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                  Icon(
+                    imageVector = Icons.Default.Hub,
+                    contentDescription = null,
+                    tint = Color(0xFF34D399),
+                    modifier = Modifier.size(20.dp)
+                  )
+                  Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                      text = "Chemistry Simulation Workbench",
+                      color = Color.White,
+                      fontWeight = FontWeight.Bold,
+                      fontSize = 14.sp
+                    )
+                    Text(
+                      text = "Interactive Molecular Bonding Studio & Live Acid-Base Titration Lab",
+                      color = Color(0xFFCBD5E1),
+                      fontSize = 11.sp
+                    )
+                  }
+                }
+                Row(
+                  horizontalArrangement = Arrangement.spacedBy(8.dp),
+                  modifier = Modifier.fillMaxWidth()
+                ) {
+                  Button(
+                    onClick = { onOpenChemistryWorkbench(0) },
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = Color(0xFF059669),
+                      contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(42.dp)
+                      .testTag("hero_open_bonding_workbench")
+                  ) {
+                    Text("Molecular Bonding", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                  }
+                  Button(
+                    onClick = { onOpenChemistryWorkbench(1) },
+                    colors = ButtonDefaults.buttonColors(
+                      containerColor = Color(0xFF0284C7),
+                      contentColor = Color.White
+                    ),
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier
+                      .weight(1f)
+                      .height(42.dp)
+                      .testTag("hero_open_titration_workbench")
+                  ) {
+                    Text("Titration Lab", fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                  }
+                }
+              }
             }
           }
 

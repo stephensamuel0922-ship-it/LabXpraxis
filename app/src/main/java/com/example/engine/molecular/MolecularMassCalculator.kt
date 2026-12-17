@@ -83,7 +83,9 @@ object MolecularMassCalculator {
 
     // Calculate percentages
     for ((symbol, count) in combinedCounts) {
-      val element = ElementRegistry.getBySymbol(symbol)!!
+      val element = requireNotNull(ElementRegistry.getBySymbol(symbol)) {
+        "Unknown chemical element symbol '$symbol' in formula '$rawFormula'"
+      }
       val mass = element.atomicMass * count
       val percentage = if (totalMass > 0.0) (mass / totalMass) * 100.0 else 0.0
       contributions.add(

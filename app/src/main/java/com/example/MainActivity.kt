@@ -31,21 +31,18 @@ import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.CloudDone
-import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Quiz
 import androidx.compose.material.icons.filled.School
 import androidx.compose.material.icons.filled.Science
-import androidx.compose.material.icons.filled.Speed
-import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
@@ -79,6 +76,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.credentials.CredentialManager
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
@@ -93,6 +91,7 @@ import com.example.ui.auth.signOut
 import com.example.ui.screens.ActiveReactionsScreen
 import com.example.ui.screens.AssessmentsScreen
 import com.example.ui.screens.CertificatesScreen
+import com.example.ui.screens.ChemistryWorkbenchScreen
 import com.example.ui.screens.EnhancedPracticalScreen
 import com.example.ui.screens.FreeLabScreen
 import com.example.ui.screens.IChcQualificationScreen
@@ -110,18 +109,21 @@ import com.example.ui.components.ScienceLabThemeQuickToggle
 import com.example.ui.theme.BorderLight
 import com.example.ui.theme.InkSlate500
 import com.example.ui.theme.InkSlate800
-import com.example.ui.theme.Navy800
 import com.example.ui.theme.Navy900
-import com.example.ui.theme.ScienceLabThemeProvider
 import com.example.ui.theme.ScientiaLabTheme
 import com.example.ui.theme.Teal500
 import com.example.ui.viewmodel.CloudAccountViewModel
 import com.example.ui.viewmodel.CloudUiState
 import com.example.ui.viewmodel.DeepResearchViewModel
+import com.example.ui.viewmodel.WorkbenchMode
 import com.google.firebase.Firebase
+import com.google.firebase.FirebaseApp
 import com.google.firebase.auth.FirebaseUser
 import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 
 enum class ScientiaScreen {
   LANDING,
@@ -138,15 +140,18 @@ enum class ScientiaScreen {
   ENHANCED_PRACTICAL,
   ICHC_CHALLENGE,
   LABLOCK_HUB,
-  RESEARCH_MATCH
+  RESEARCH_MATCH,
+  CHEMISTRY_WORKBENCH
 }
 
 class MainActivity : ComponentActivity() {
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     com.example.util.configureAppCheck(this, intent)
-    // Initialize Room Database and seed foundational curriculum
-    com.example.data.local.AppDatabase.getDatabase(applicationContext)
+    // Initialize Room Database and seed foundational curriculum off the main thread
+    lifecycleScope.launch(Dispatchers.IO) {
+      com.example.data.local.AppDatabase.getDatabase(applicationContext)
+    }
     enableEdgeToEdge()
     setContent {
       ScientiaLabTheme {
@@ -160,14 +165,24 @@ class MainActivity : ComponentActivity() {
 fun ScientiaLabRoot() {
   val context = LocalContext.current
   val appContext = context.applicationContext
-  val authUser by Firebase.auth.authStateFlow().collectAsStateWithLifecycle(
-    initialValue = Firebase.auth.currentUser
-  )
+  val firebaseAvailable = remember(appContext) { FirebaseApp.getApps(appContext).isNotEmpty() }
+  val authFlow = remember(firebaseAvailable) {
+    if (firebaseAvailable) {
+      runCatching { Firebase.auth.authStateFlow() }.getOrElse { flowOf(null) }
+    } else {
+      flowOf(null)
+    }
+  }
+  val initialAuthUser = remember(firebaseAvailable) {
+    if (firebaseAvailable) runCatching { Firebase.auth.currentUser }.getOrNull() else null
+  }
+  val authUser by authFlow.collectAsStateWithLifecycle(initialValue = initialAuthUser)
   var labZoneUser by remember { mutableStateOf(LabZoneUserStore.loadUser(appContext)) }
   var pendingWelcomeBanner by remember { mutableStateOf<String?>(null) }
 
   // HARD WALL: If labzone_user does NOT exist, block Dashboard completely.
-  if (labZoneUser == null) {
+  val activeProfile = labZoneUser
+  if (activeProfile == null) {
     LabZoneSignUpWall(
       onSignUpSuccess = { savedUser ->
         pendingWelcomeBanner = "Welcome to LabZone, ${savedUser.fullName}!"
@@ -175,7 +190,6 @@ fun ScientiaLabRoot() {
       }
     )
   } else {
-    val activeProfile = labZoneUser!!
     key("${activeProfile.fullName}_${activeProfile.classLevel}_${authUser?.uid ?: "online"}") {
       ScientiaLabApp(
         labZoneUser = activeProfile,
@@ -216,10 +230,12 @@ fun ScientiaLabApp(
   }
 
   val repository: CloudLabRepository? = remember(appContext, user?.uid) {
-    if (user != null) {
-      CloudLabRepository(
-        FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
-      )
+    if (user != null && FirebaseApp.getApps(appContext).isNotEmpty()) {
+      runCatching {
+        CloudLabRepository(
+          FirebaseFirestore.getInstance(appContext.getString(R.string.firestore_database_id))
+        )
+      }.getOrNull()
     } else {
       null
     }
@@ -281,6 +297,7 @@ fun ScientiaLabApp(
   var selectedIchcProblemId by remember { mutableStateOf<String?>(null) }
   var selectedLablockTab by remember { mutableStateOf(LablockHubTab.CLINICAL_SIMS) }
   var selectedResearchTab by remember { mutableIntStateOf(0) }
+  var selectedWorkbenchMode by remember { mutableStateOf(WorkbenchMode.MOLECULAR_BONDING) }
   var showAccountDialog by remember { mutableStateOf(false) }
   var optionalSignInBusy by remember { mutableStateOf(false) }
   var optionalSignInError by remember { mutableStateOf<String?>(null) }
@@ -296,6 +313,7 @@ fun ScientiaLabApp(
         ScientiaScreen.ICHC_CHALLENGE -> ScientiaScreen.LANDING
         ScientiaScreen.LABLOCK_HUB -> ScientiaScreen.LANDING
         ScientiaScreen.RESEARCH_MATCH -> ScientiaScreen.LANDING
+        ScientiaScreen.CHEMISTRY_WORKBENCH -> ScientiaScreen.LANDING
         else -> ScientiaScreen.LANDING
       }
     }
@@ -310,7 +328,8 @@ fun ScientiaLabApp(
         currentScreen != ScientiaScreen.ENHANCED_PRACTICAL &&
         currentScreen != ScientiaScreen.ICHC_CHALLENGE &&
         currentScreen != ScientiaScreen.LABLOCK_HUB &&
-        currentScreen != ScientiaScreen.RESEARCH_MATCH
+        currentScreen != ScientiaScreen.RESEARCH_MATCH &&
+        currentScreen != ScientiaScreen.CHEMISTRY_WORKBENCH
       ) {
         TopAppBar(
           title = {
@@ -412,6 +431,7 @@ fun ScientiaLabApp(
               contentPadding = PaddingValues(horizontal = 10.dp, vertical = 0.dp),
               shape = RoundedCornerShape(10.dp),
               modifier = Modifier
+                .minimumInteractiveComponentSize()
                 .height(34.dp)
                 .padding(end = 6.dp)
                 .testTag("topbar_logout_button")
@@ -591,6 +611,10 @@ fun ScientiaLabApp(
           onOpenResearchMatch = { tabIdx ->
             selectedResearchTab = tabIdx
             currentScreen = ScientiaScreen.RESEARCH_MATCH
+          },
+          onOpenChemistryWorkbench = { tabIdx ->
+            selectedWorkbenchMode = if (tabIdx == 1) WorkbenchMode.TITRATION_LAB else WorkbenchMode.MOLECULAR_BONDING
+            currentScreen = ScientiaScreen.CHEMISTRY_WORKBENCH
           }
         )
 
@@ -742,6 +766,13 @@ fun ScientiaLabApp(
             onOpenFreeLab = {
               currentScreen = ScientiaScreen.FREE_LAB
             }
+          )
+        }
+
+        ScientiaScreen.CHEMISTRY_WORKBENCH -> {
+          ChemistryWorkbenchScreen(
+            initialMode = selectedWorkbenchMode,
+            onNavigateBack = { currentScreen = ScientiaScreen.LANDING }
           )
         }
       }

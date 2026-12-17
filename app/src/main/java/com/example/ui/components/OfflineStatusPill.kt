@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -42,7 +41,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.ui.theme.Navy900
-import com.example.ui.theme.Teal500
 
 private fun queryIsOnline(context: Context): Boolean {
   return try {
@@ -61,13 +59,13 @@ private fun queryIsOnline(context: Context): Boolean {
  */
 @Composable
 fun OfflineStatusPill(modifier: Modifier = Modifier) {
-  val context = LocalContext.current
-  var isOnline by remember { mutableStateOf(queryIsOnline(context)) }
+  val appContext = LocalContext.current.applicationContext
+  var isOnline by remember(appContext) { mutableStateOf(queryIsOnline(appContext)) }
   var showInfoDialog by remember { mutableStateOf(false) }
 
-  DisposableEffect(context) {
+  DisposableEffect(appContext) {
     val cm = try {
-      context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
+      appContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
     } catch (_: Exception) {
       null
     }
@@ -77,7 +75,7 @@ fun OfflineStatusPill(modifier: Modifier = Modifier) {
       }
 
       override fun onLost(network: Network) {
-        isOnline = queryIsOnline(context)
+        isOnline = queryIsOnline(appContext)
       }
     }
     if (cm != null) {

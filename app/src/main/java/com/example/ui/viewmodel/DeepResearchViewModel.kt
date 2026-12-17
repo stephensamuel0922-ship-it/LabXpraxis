@@ -192,8 +192,8 @@ class DeepResearchViewModel(
           return@launch
         }
 
-        val isSignedIn = repository != null && Firebase.auth.currentUser != null
-        if (isSignedIn) {
+        val signedInRepo = if (runCatching { Firebase.auth.currentUser }.getOrNull() != null) repository else null
+        if (signedInRepo != null) {
           _uiState.update {
             it.copy(researchPhase = ResearchPhase.Running("Saving research brief to Cloud Firestore...", 0.85f))
           }
@@ -211,8 +211,8 @@ class DeepResearchViewModel(
           emptyList()
         }
 
-        val savedId = if (isSignedIn && repository != null) {
-          repository.saveResearchBrief(
+        val savedId = if (signedInRepo != null) {
+          signedInRepo.saveResearchBrief(
             query = query,
             title = title,
             executiveSummary = summary,

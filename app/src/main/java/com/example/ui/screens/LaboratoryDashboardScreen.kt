@@ -28,13 +28,14 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
+import androidx.compose.material.icons.automirrored.filled.TrendingUp
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Biotech
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.LocalGasStation
 import androidx.compose.material.icons.filled.Medication
@@ -45,7 +46,6 @@ import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Timeline
-import androidx.compose.material.icons.filled.TrendingUp
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.Badge
@@ -285,7 +285,7 @@ fun LaboratoryDashboardScreen(
         onClick = onNavigateToFreeLab,
         modifier = Modifier
           .padding(bottom = 12.dp)
-          .size(40.dp)
+          .size(48.dp)
           .background(Color(0xFF1E293B), CircleShape)
           .testTag("nav_rail_sandbox_btn")
       ) {
@@ -400,7 +400,7 @@ fun LaboratoryDashboardScreen(
         )
         DashboardTabButton(
           title = "Viva Prep",
-          icon = Icons.Default.HelpOutline,
+          icon = Icons.AutoMirrored.Filled.HelpOutline,
           isSelected = activeTab == DashboardTab.VIVA_PREP,
           onClick = { activeTab = DashboardTab.VIVA_PREP },
           accentColor = currentDept.accentColor,
@@ -408,7 +408,7 @@ fun LaboratoryDashboardScreen(
         )
         DashboardTabButton(
           title = "Progress",
-          icon = Icons.Default.TrendingUp,
+          icon = Icons.AutoMirrored.Filled.TrendingUp,
           isSelected = activeTab == DashboardTab.PROGRESS_ANALYTICS,
           onClick = { activeTab = DashboardTab.PROGRESS_ANALYTICS },
           accentColor = currentDept.accentColor,
@@ -1245,7 +1245,7 @@ private fun DepartmentVivaSection(departmentExperiments: List<Experiment>, accen
               modifier = Modifier.weight(1f)
             )
             Icon(
-              imageVector = if (isRevealed) Icons.Default.Visibility else Icons.Default.HelpOutline,
+              imageVector = if (isRevealed) Icons.Default.Visibility else Icons.AutoMirrored.Filled.HelpOutline,
               contentDescription = null,
               tint = accentColor,
               modifier = Modifier.size(18.dp)

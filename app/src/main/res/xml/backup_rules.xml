@@ -6,8 +6,7 @@
    See https://developer.android.com/about/versions/12/backup-restore
 -->
 <full-backup-content>
-    <!--
-   <include domain="sharedpref" path="."/>
-   <exclude domain="sharedpref" path="device.xml"/>
--->
+    <exclude domain="sharedpref" path="labzone_prefs.xml" />
+    <exclude domain="sharedpref" path="scientia_lab_progress.xml" />
+    <exclude domain="database" path="scientia_lab.db" />
 </full-backup-content>

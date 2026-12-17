@@ -30,10 +30,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
-import androidx.compose.material.icons.filled.HelpOutline
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Science
 import androidx.compose.material.icons.filled.Search
@@ -147,10 +147,7 @@ fun LablockHubScreen(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.fillMaxWidth()
       ) {
-        IconButton(
-          onClick = onNavigateBack,
-          modifier = Modifier.size(40.dp)
-        ) {
+        IconButton(onClick = onNavigateBack) {
           Icon(
             imageVector = Icons.AutoMirrored.Filled.ArrowBack,
             contentDescription = "Back",
@@ -288,7 +285,7 @@ private fun ClinicalSimsList(
             shape = RoundedCornerShape(8.dp),
             modifier = Modifier.testTag("lablock_open_qa_button")
           ) {
-            Icon(Icons.Default.HelpOutline, contentDescription = null, tint = InkSlate600, modifier = Modifier.size(16.dp))
+            Icon(Icons.AutoMirrored.Filled.HelpOutline, contentDescription = null, tint = InkSlate600, modifier = Modifier.size(16.dp))
             Spacer(modifier = Modifier.width(6.dp))
             Text("Question bank", fontSize = 13.sp, color = InkSlate600, fontWeight = FontWeight.SemiBold)
           }

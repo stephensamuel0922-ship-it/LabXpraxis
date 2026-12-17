@@ -12,10 +12,30 @@
 #   public *;
 #}
 
-# Uncomment this to preserve the line number information for
-# debugging stack traces.
-#-keepattributes SourceFile,LineNumberTable
+# Preserve line numbers for crash stack traces while hiding source filenames
+-keepattributes SourceFile,LineNumberTable
+-renamesourcefileattribute SourceFile
+-keepattributes *Annotation*,Signature,InnerClasses,EnclosingMethod
 
-# If you keep the line number information, uncomment this to
-# hide the original source file name.
-#-renamesourcefileattribute SourceFile
+# Keep Kotlin Metadata and Coroutines reflection metadata
+-keep class kotlin.Metadata { *; }
+
+# Keep Cloud Firestore model classes serialized/deserialized via reflection
+-keepclassmembers class com.example.data.remote.** {
+    public <init>(...);
+    public <fields>;
+    public <methods>;
+}
+-keep class com.example.data.remote.** { *; }
+
+# Keep Room entities, DAOs, and database classes
+-keep class com.example.data.local.entity.** { *; }
+-keep class * extends androidx.room.RoomDatabase
+-keep @androidx.room.Entity class *
+-dontwarn androidx.room.paging.**
+
+# Keep Firebase & Google Credential Manager classes accessed reflectively
+-keepclassmembers class * {
+    @com.google.firebase.firestore.PropertyName <fields>;
+    @com.google.firebase.firestore.PropertyName <methods>;
+}

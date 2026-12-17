@@ -25,13 +25,13 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ShowChart
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Grain
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.ShowChart
 import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timeline
 import androidx.compose.material3.Button
@@ -314,9 +314,7 @@ fun ReactionKineticsVisualizer(
         Row(verticalAlignment = Alignment.CenterVertically) {
           IconButton(
             onClick = { isRunning = !isRunning },
-            modifier = Modifier
-              .size(36.dp)
-              .testTag("kinetics_play_pause")
+            modifier = Modifier.testTag("kinetics_play_pause")
           ) {
             Icon(
               imageVector = if (isRunning) Icons.Default.Pause else Icons.Default.PlayArrow,
@@ -326,9 +324,7 @@ fun ReactionKineticsVisualizer(
           }
           IconButton(
             onClick = { resetMolecules() },
-            modifier = Modifier
-              .size(36.dp)
-              .testTag("kinetics_reset")
+            modifier = Modifier.testTag("kinetics_reset")
           ) {
             Icon(
               imageVector = Icons.Default.Refresh,
@@ -355,7 +351,7 @@ fun ReactionKineticsVisualizer(
         )
         KineticsTabButton(
           title = "Maxwell-Boltzmann",
-          icon = Icons.Default.ShowChart,
+          icon = Icons.AutoMirrored.Filled.ShowChart,
           isSelected = selectedTab == KineticsViewTab.MAXWELL_BOLTZMANN,
           onClick = { selectedTab = KineticsViewTab.MAXWELL_BOLTZMANN },
           modifier = Modifier.weight(1f)

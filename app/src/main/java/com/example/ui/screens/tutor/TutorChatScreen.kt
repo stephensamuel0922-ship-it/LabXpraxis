@@ -32,6 +32,8 @@ import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.HealthAndSafety
+import androidx.compose.material.icons.filled.Lightbulb
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.School
@@ -108,6 +110,7 @@ fun TutorChatScreen(
   var textInput by remember { mutableStateOf("") }
   val listState = rememberLazyListState()
   var showEditContextDialog by remember { mutableStateOf(false) }
+  var showHypothesisDialog by remember { mutableStateOf(false) }
 
   // Update context when passed as arguments
   LaunchedEffect(experimentTitle, currentObservation) {
@@ -145,6 +148,14 @@ fun TutorChatScreen(
       onToggleMode = { viewModel.toggleSocraticMode(it) },
       onEditContext = { showEditContextDialog = true },
       onNavigateBack = onNavigateBack
+    )
+
+    // Focus Mode & Real-Time Hypothesis / Safety Bar
+    AssistantFocusStrip(
+      activeFocus = uiState.focusMode,
+      onSelectFocus = { viewModel.setFocusMode(it) },
+      onOpenHypothesisBuilder = { showHypothesisDialog = true },
+      onRequestSafetyBrief = { viewModel.requestSafetyBrief() }
     )
 
     // Quick Prompts Carousel
@@ -222,6 +233,18 @@ fun TutorChatScreen(
       }
     )
   }
+
+  // Dialog to test a structured experiment hypothesis
+  if (showHypothesisDialog) {
+    HypothesisEvaluatorDialog(
+      experimentTitle = uiState.selectedExperimentTitle,
+      onDismiss = { showHypothesisDialog = false },
+      onSubmitHypothesis = { hypothesis ->
+        showHypothesisDialog = false
+        viewModel.evaluateHypothesis(hypothesis)
+      }
+    )
+  }
 }
 
 @Composable
@@ -253,9 +276,7 @@ private fun TutorChatHeader(
           if (onNavigateBack != null) {
             IconButton(
               onClick = onNavigateBack,
-              modifier = Modifier
-                .size(40.dp)
-                .testTag("tutor_chat_back_button")
+              modifier = Modifier.testTag("tutor_chat_back_button")
             ) {
               Icon(
                 imageVector = Icons.AutoMirrored.Filled.ArrowBack,
@@ -286,7 +307,7 @@ private fun TutorChatHeader(
           Column {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Text(
-                text = "Dr. Scientia",
+                text = "AI Lab Assistant",
                 style = MaterialTheme.typography.titleMedium.copy(
                   fontWeight = FontWeight.Bold,
                   color = Navy900
@@ -300,7 +321,7 @@ private fun TutorChatHeader(
                   .padding(horizontal = 6.dp, vertical = 2.dp)
               ) {
                 Text(
-                  text = "Gemini 3.8",
+                  text = "Live AI",
                   style = MaterialTheme.typography.labelSmall.copy(
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
@@ -418,6 +439,101 @@ private fun TutorChatHeader(
             modifier = Modifier.size(14.dp)
           )
         }
+      }
+    }
+  }
+}
+
+@Composable
+private fun AssistantFocusStrip(
+  activeFocus: AssistantFocusMode,
+  onSelectFocus: (AssistantFocusMode) -> Unit,
+  onOpenHypothesisBuilder: () -> Unit,
+  onRequestSafetyBrief: () -> Unit
+) {
+  Column(
+    verticalArrangement = Arrangement.spacedBy(6.dp),
+    modifier = Modifier
+      .fillMaxWidth()
+      .background(Color(0xFFF1F5F9))
+      .padding(horizontal = 16.dp, vertical = 8.dp)
+  ) {
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      AssistantFocusMode.entries.forEach { mode ->
+        val selected = activeFocus == mode
+        val accent = when (mode) {
+          AssistantFocusMode.GENERAL -> Navy900
+          AssistantFocusMode.HYPOTHESIS -> Color(0xFF0284C7)
+          AssistantFocusMode.SAFETY -> Color(0xFFDC2626)
+        }
+        Surface(
+          color = if (selected) accent else Color.White,
+          border = androidx.compose.foundation.BorderStroke(1.dp, if (selected) accent else BorderLight),
+          shape = RoundedCornerShape(10.dp),
+          modifier = Modifier
+            .weight(1f)
+            .clickable { onSelectFocus(mode) }
+            .testTag("assistant_focus_${mode.name.lowercase()}")
+        ) {
+          Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier.padding(horizontal = 6.dp, vertical = 7.dp)
+          ) {
+            Icon(
+              imageVector = when (mode) {
+                AssistantFocusMode.GENERAL -> Icons.Default.Science
+                AssistantFocusMode.HYPOTHESIS -> Icons.Default.Lightbulb
+                AssistantFocusMode.SAFETY -> Icons.Default.HealthAndSafety
+              },
+              contentDescription = null,
+              tint = if (selected) Color.White else accent,
+              modifier = Modifier.size(14.dp)
+            )
+            Spacer(modifier = Modifier.width(4.dp))
+            Text(
+              text = mode.badge,
+              color = if (selected) Color.White else Navy900,
+              fontSize = 11.sp,
+              fontWeight = FontWeight.Bold
+            )
+          }
+        }
+      }
+    }
+
+    Row(
+      horizontalArrangement = Arrangement.spacedBy(8.dp),
+      modifier = Modifier.fillMaxWidth()
+    ) {
+      OutlinedButton(
+        onClick = onOpenHypothesisBuilder,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+          .weight(1f)
+          .height(34.dp)
+          .testTag("assistant_test_hypothesis_button")
+      ) {
+        Icon(Icons.Default.Lightbulb, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(14.dp))
+        Spacer(modifier = Modifier.width(5.dp))
+        Text("Test a Hypothesis", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Navy900)
+      }
+      OutlinedButton(
+        onClick = onRequestSafetyBrief,
+        contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+        shape = RoundedCornerShape(10.dp),
+        modifier = Modifier
+          .weight(1f)
+          .height(34.dp)
+          .testTag("assistant_safety_brief_button")
+      ) {
+        Icon(Icons.Default.HealthAndSafety, contentDescription = null, tint = Color(0xFFDC2626), modifier = Modifier.size(14.dp))
+        Spacer(modifier = Modifier.width(5.dp))
+        Text("Safety Protocol Brief", fontSize = 11.sp, fontWeight = FontWeight.SemiBold, color = Color(0xFF991B1B))
       }
     }
   }
@@ -674,24 +790,20 @@ private fun ErrorBanner(
           )
         )
       }
-      IconButton(
-        onClick = onRetry,
-        modifier = Modifier.size(36.dp)
-      ) {
+      IconButton(onClick = onRetry) {
         Icon(
           imageVector = Icons.Default.Refresh,
           contentDescription = "Retry",
-          tint = Color(0xFFDC2626)
+          tint = Color(0xFFDC2626),
+          modifier = Modifier.size(20.dp)
         )
       }
-      IconButton(
-        onClick = onDismiss,
-        modifier = Modifier.size(36.dp)
-      ) {
+      IconButton(onClick = onDismiss) {
         Icon(
           imageVector = Icons.Default.Close,
           contentDescription = "Dismiss",
-          tint = Color(0xFF64748B)
+          tint = Color(0xFF64748B),
+          modifier = Modifier.size(20.dp)
         )
       }
     }
@@ -724,7 +836,7 @@ private fun TutorInputDock(
         onValueChange = onInputChanged,
         placeholder = {
           Text(
-            text = "Ask Dr. Scientia about your experiment...",
+            text = "Ask about hypotheses, variables, or safety protocols...",
             fontSize = 13.sp,
             color = Color(0xFF94A3B8)
           )
@@ -748,7 +860,7 @@ private fun TutorInputDock(
         onClick = onSendMessage,
         enabled = canSend,
         modifier = Modifier
-          .size(46.dp)
+          .size(48.dp)
           .clip(CircleShape)
           .background(if (canSend) Navy900 else Color(0xFFE2E8F0))
           .testTag("tutor_send_button")
@@ -825,6 +937,59 @@ private fun EditExperimentContextDialog(
         modifier = Modifier.testTag("dialog_save_context_button")
       ) {
         Text("Update Context", color = Color.White)
+      }
+    },
+    dismissButton = {
+        TextButton(onClick = onDismiss) {
+          Text("Cancel", color = Color(0xFF64748B))
+        }
+      }
+    )
+  }
+
+@Composable
+private fun HypothesisEvaluatorDialog(
+  experimentTitle: String,
+  onDismiss: () -> Unit,
+  onSubmitHypothesis: (String) -> Unit
+) {
+  var hypothesisText by remember { mutableStateOf("") }
+
+  AlertDialog(
+    onDismissRequest = onDismiss,
+    title = {
+      Text(
+        text = "Test Your Hypothesis",
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Navy900)
+      )
+    },
+    text = {
+      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+          text = "Write a hypothesis for $experimentTitle (e.g., \"If I increase NaOH concentration, then the equivalence volume decreases because fewer milliliters supply the same moles of OH⁻\").",
+          style = MaterialTheme.typography.bodySmall.copy(color = Color(0xFF64748B))
+        )
+        OutlinedTextField(
+          value = hypothesisText,
+          onValueChange = { hypothesisText = it },
+          label = { Text("Your Hypothesis") },
+          placeholder = { Text("If ..., then ..., because ...") },
+          minLines = 3,
+          maxLines = 5,
+          modifier = Modifier
+            .fillMaxWidth()
+            .testTag("hypothesis_dialog_input")
+        )
+      }
+    },
+    confirmButton = {
+      Button(
+        onClick = { onSubmitHypothesis(hypothesisText) },
+        enabled = hypothesisText.isNotBlank(),
+        colors = ButtonDefaults.buttonColors(containerColor = Navy900),
+        modifier = Modifier.testTag("hypothesis_dialog_submit")
+      ) {
+        Text("Evaluate Live", color = Color.White)
       }
     },
     dismissButton = {

@@ -172,8 +172,8 @@ fun CertificatesScreen() {
   }
 
   // Mock Checkout Modal
-  if (showMockCheckout && selectedDeptForCert != null) {
-    val dept = selectedDeptForCert!!
+  val dept = selectedDeptForCert
+  if (showMockCheckout && dept != null) {
     Dialog(onDismissRequest = { showMockCheckout = false }) {
       Surface(
         shape = RoundedCornerShape(16.dp),
@@ -193,8 +193,13 @@ fun CertificatesScreen() {
               text = "Certificate Preview",
               style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold, color = Navy900)
             )
-            IconButton(onClick = { showMockCheckout = false }, modifier = Modifier.size(28.dp)) {
-              Icon(imageVector = Icons.Default.Close, contentDescription = "Close", tint = Color(0xFF64748B))
+            IconButton(onClick = { showMockCheckout = false }) {
+              Icon(
+                imageVector = Icons.Default.Close,
+                contentDescription = "Close",
+                tint = Color(0xFF64748B),
+                modifier = Modifier.size(20.dp)
+              )
             }
           }
 
